@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>Shift4 - Beta</title>
+    <style>
+        :root {
+            --board-blue: #1e40af;
+            --board-blue-alpha: rgba(30, 64, 175, 0.4);
+            --bg: #020617;
+            --p1-red: #ff3e3e;
+            --p2-yellow: #fbbf24;
+            --hole-black: #000000;
+            --gap-size: 8px;
+            --cell-size: 60px;
+            --panel-bg: rgba(30, 41, 59, 0.7);
+            --accent-neon: #00f2ff;
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+
+        body { 
+            margin: 0; background: var(--bg); color: white; 
+            font-family: 'Inter', 'Segoe UI', system-ui, sans-serif; 
+            display: flex; flex-direction: column; height: 100vh; 
+            height: -webkit-fill-available; overflow: hidden; 
+        }
+
+        /* --- SPLASH LOGO PAGE --- */
+        #splash-screen {
+            position: fixed; inset: 0; background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            z-index: 5000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+            transition: opacity 0.5s ease, visibility 0.5s;
+        }
+
+        .logo-container { position: relative; margin-bottom: 40px; animation: floating 3s ease-in-out infinite; }
+
+        .main-logo {
+            font-size: 80px; font-weight: 900; letter-spacing: -4px;
+            background: linear-gradient(to bottom, #fff 20%, #3b82f6 50%, #00f2ff 80%);
+            -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+            filter: drop-shadow(0 0 20px rgba(59, 130, 246, 0.5));
+            position: relative;
+        }
+
+        .logo-accent {
+            position: absolute; top: -5px; right: -30px; background: #ff3e3e;
+            color: white; font-size: 16px; padding: 4px 12px; border-radius: 4px;
+            transform: rotate(12deg); -webkit-text-fill-color: white; letter-spacing: 1px;
+            font-weight: 900; box-shadow: 0 0 15px rgba(255, 62, 62, 0.5);
+        }
+
+        .play-btn {
+            background: linear-gradient(135deg, #3b82f6, #00f2ff);
+            border: none; padding: 18px 60px; border-radius: 50px;
+            color: white; font-size: 24px; font-weight: 900; cursor: pointer;
+            box-shadow: 0 0 30px rgba(0, 242, 255, 0.4);
+            animation: pulse-glow 2s infinite;
+        }
+
+        @keyframes floating { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-20px); } }
+        @keyframes pulse-glow { 0%, 100% { box-shadow: 0 0 20px rgba(0, 242, 255, 0.4); } 50% { box-shadow: 0 0 40px rgba(0, 242, 255, 0.8); } }
+
+        /* --- DASHBOARD --- */
+        .dashboard {
+            width: 100%; background: rgba(15, 23, 42, 0.9); border-bottom: 2px solid #1e293b;
+            padding: 8px 0; z-index: 1000; display: flex; flex-direction: column; gap: 6px;
+            backdrop-filter: blur(10px);
+        }
+
+        .dash-row { display: flex; justify-content: center; align-items: center; gap: 10px; width: 100%; padding: 0 10px; }
+
+        select { 
+            background: #1e293b; color: #cbd5e1; border: 1px solid #334155; 
+            border-radius: 6px; padding: 4px 6px; font-size: 12px; outline: none;
+        }
+
+        .status-pill { 
+            background: rgba(0,0,0,0.3); padding: 4px 12px; border-radius: 20px;
+            display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 13px;
+            border: 1px solid rgba(255,255,255,0.1);
+        }
+        .mini-piece { width: 12px; height: 12px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.3); }
+
+        .info-mini-card {
+            background: var(--panel-bg); border-radius: 8px; padding: 4px 10px;
+            display: flex; align-items: center; gap: 8px; border: 1px solid rgba(255,255,255,0.05);
+            font-size: 11px;
+        }
+        .label-tag { color: #94a3b8; font-size: 9px; text-transform: uppercase; font-weight: bold; }
+
+        /* --- GAME AREA --- */
+        .game-viewport { flex: 1; display: flex; align-items: center; justify-content: center; position: relative; overflow: hidden; padding: 20px; }
+        #board-scaler { transform-origin: center center; transition: transform 0.1s ease-out; display: flex; justify-content: center; align-items: center; }
+        .board-container { position: relative; padding: 0 70px; }
+        
+        #board-grid { 
+            background: var(--board-blue); border-radius: 20px; padding: 10px; 
+            display: grid; grid-template-rows: repeat(6, var(--cell-size)); gap: var(--gap-size); 
+            box-shadow: 0 20px 50px rgba(0,0,0,0.8); border: 4px solid #2563eb; position: relative;
+        }
+
+        .row-frame { display: grid; grid-template-columns: repeat(7, var(--cell-size)); gap: var(--gap-size); position: relative; z-index: 10; }
+        .hole { width: var(--cell-size); height: var(--cell-size); background: var(--hole-black); border-radius: 50%; box-shadow: inset 0 4px 8px rgba(0,0,0,0.8); position: relative; }
+        
+        #timer-bar { width: 100%; height: 4px; background: #334155; position: absolute; top: -12px; left: 70px; right: 70px; width: calc(100% - 140px); border-radius: 2px; overflow: hidden; }
+        #timer-progress { width: 100%; height: 100%; background: #4ade80; }
+
+        #replay-banner {
+            position: absolute; top: -50px; left: 50%; transform: translateX(-50%);
+            background: #ff3e3e; color: white; padding: 6px 24px; font-weight: 900; 
+            display: none; border-radius: 4px; z-index: 300; font-size: 16px;
+            animation: flash-replay 0.6s infinite alternate;
+            box-shadow: 0 0 15px rgba(255, 62, 62, 0.6);
+        }
+
+        @keyframes flash-replay { from { opacity: 1; transform: translateX(-50%) scale(1); } to { opacity: 0.6; transform: translateX(-50%) scale(1.05); } }
+
+        .piece { width: 90%; height: 90%; border-radius: 50%; position: absolute; top: 5%; left: 5%; z-index: 20; box-shadow: inset -3px -3px 8px rgba(0,0,0,0.5); }
+        .p1 { background: radial-gradient(circle at 35% 35%, #ff8787, #b91c1c); }
+        .p2 { background: radial-gradient(circle at 35% 35%, #fde047, #a16207); }
+        
+        .btn-ctrl { 
+            position: absolute; width: 50px; height: 50px; 
+            background: #1e293b; border: 2px solid #3b82f6; 
+            border-radius: 50%; color: white; cursor: pointer; 
+            z-index: 150; font-size: 22px; display: flex; align-items: center; justify-content: center;
+        }
+        .btn-ctrl:disabled { opacity: 0.15; filter: grayscale(1); }
+
+        #btn-2-L, #btn-3-L { left: 10px; }
+        #btn-2-R, #btn-3-R { right: 10px; }
+        #btn-2-L, #btn-2-R { top: calc(2 * (var(--cell-size) + var(--gap-size)) + 10px); }
+        #btn-3-L, #btn-3-R { top: calc(3 * (var(--cell-size) + var(--gap-size)) + 10px); }
+
+        .drawer-ext { position: absolute; width: var(--cell-size); height: var(--cell-size); background: var(--board-blue-alpha); border-radius: 10px; opacity: 0; z-index: -1; transition: 0.3s; }
+        .ext-l { left: calc(-1 * (var(--cell-size) + var(--gap-size))); }
+        .ext-r { right: calc(-1 * (var(--cell-size) + var(--gap-size))); }
+
+        .anim-fall { animation: fall 0.4s cubic-bezier(.47,0,.74,.71); }
+        .win-blink { animation: blink-three 0.5s ease-in-out 3; border: 3px solid white; }
+        @keyframes blink-three { 0%, 100% { opacity: 1; } 50% { opacity: 0.2; } }
+        @keyframes fall { from { transform: translateY(-500px); } to { transform: translateY(0); } }
+
+        #win-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.95); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 2000; backdrop-filter: blur(10px); }
+        .drop-layer { position: absolute; top: 10px; left: 10px; bottom: 10px; right: 10px; display: grid; grid-template-columns: repeat(7, var(--cell-size)); gap: var(--gap-size); z-index: 100; pointer-events: none; }
+        .drop-target { width: 100%; height: 100%; cursor: pointer; pointer-events: auto; }
+    </style>
+</head>
+<body>
+
+<div id="splash-screen">
+    <div class="logo-container">
+        <div class="main-logo">SHIFT4</div>
+        <div class="logo-accent">BETA</div>
+    </div>
+    <button class="play-btn" onclick="startGame()">PLAY NOW</button>
+</div>
+
+<div id="win-overlay">
+    <h1 id="win-msg" style="font-size: 40px; margin-bottom: 25px; font-weight: 900;"></h1>
+    <button onclick="resetGame()" style="padding:15px 40px; font-size:18px; cursor:pointer; background:linear-gradient(135deg, #ef4444, #991b1b); color:white; border:none; border-radius:50px; font-weight: 900;">PLAY AGAIN</button>
+</div>
+
+<div class="dashboard">
+    <div class="dash-row">
+        <select id="game-mode" onchange="resetGame()"><option value="pvc">AI Mode</option><option value="pvp">PvP</option></select>
+        <select id="ai-diff" onchange="resetGame()">
+            <option value="1">Novice</option><option value="2">Inter</option><option value="4" selected>Expert</option>
+        </select>
+        <select id="time-limit" onchange="resetGame()">
+            <option value="0" selected>∞</option><option value="5">5s</option><option value="10">10s</option>
+        </select>
+        <div class="status-pill" id="turn-display">P1 <span class="mini-piece p1"></span></div>
+    </div>
+    
+    <div class="dash-row">
+        <div class="info-mini-card">
+            <span class="label-tag">Score</span>
+            <span style="color:var(--p1-red)">P1:<b id="score1">0</b></span>
+            <span style="color:var(--p2-yellow)"><span id="p2-label">AI</span>:<b id="score2">0</b></span>
+        </div>
+        <div class="info-mini-card">
+            <span class="label-tag">Shifts</span>
+            <span style="color:var(--p1-red)">P1:<b id="limit-p1">4</b></span>
+            <span style="color:var(--p2-yellow)">P2:<b id="limit-p2">4</b></span>
+        </div>
+        <div class="info-mini-card">
+            <span class="label-tag">Brain</span>
+            <span id="mem-count" style="color:var(--accent-neon); font-weight: bold;">0</span>
+        </div>
+    </div>
+</div>
+
+<main class="game-viewport">
+    <div id="board-scaler">
+        <div class="board-container" id="main-container">
+            <div id="timer-bar"><div id="timer-progress"></div></div>
+            <div id="replay-banner">REPLAYING ACTION</div>
+            
+            <button class="btn-ctrl" id="btn-2-L" onclick="slideRow(2, -1)">◀</button>
+            <button class="btn-ctrl" id="btn-2-R" onclick="slideRow(2, 1)">▶</button>
+            <button class="btn-ctrl" id="btn-3-L" onclick="slideRow(3, -1)">◀</button>
+            <button class="btn-ctrl" id="btn-3-R" onclick="slideRow(3, 1)">▶</button>
+
+            <div id="board-grid">
+                <div class="drop-layer" id="drop-layer"></div>
+            </div>
+        </div>
+    </div>
+</main>
+
+<script>
+    const ROWS = 6, COLS = 7;
+    const AI_MEMORY_KEY = 'shift4_beta_brain_core';
+
+    let board = [], offsets = {2: 0, 3: 0}, currentPlayer = 1, active = true, locked = false;
+    let scores = {p1: 0, p2: 0}, shiftLimits = {1: 4, 2: 4};
+    let moveHistory = [], aiKnowledge = loadKnowledge();
+    let timeLeft = 0, timerInterval = null, isReplaying = false;
+
+    function startGame() {
+        const splash = document.getElementById('splash-screen');
+        splash.style.opacity = '0';
+        setTimeout(() => { splash.style.visibility = 'hidden'; init(); }, 500);
+    }
+
+    function emptyKnowledge() { return { paths: {} }; }
+    function loadKnowledge() {
+        try { return JSON.parse(localStorage.getItem(AI_MEMORY_KEY)) || emptyKnowledge(); } catch(e) { return emptyKnowledge(); }
+    }
+    function saveKnowledge() { 
+        localStorage.setItem(AI_MEMORY_KEY, JSON.stringify(aiKnowledge)); 
+        updateUI();
+    }
+
+    function init() {
+        clearInterval(timerInterval);
+        const grid = document.getElementById('board-grid');
+        grid.querySelectorAll('.row-frame').forEach(r => r.remove());
+        board = Array(ROWS).fill().map(() => Array(COLS).fill(0));
+        offsets = {2: 0, 3: 0}; shiftLimits = {1: 4, 2: 4}; moveHistory = []; isReplaying = false;
+        
+        for (let r = 0; r < ROWS; r++) {
+            const row = document.createElement('div');
+            row.className = 'row-frame'; row.id = `row-${r}`;
+            if (r === 2 || r === 3) row.innerHTML = `<div class="drawer-ext ext-l" id="ext-l-${r}"></div><div class="drawer-ext ext-r" id="ext-r-${r}"></div>`;
+            for (let c = 0; c < COLS; c++) row.appendChild(Object.assign(document.createElement('div'), { className: 'hole' }));
+            grid.appendChild(row);
+        }
+
+        const dl = document.getElementById('drop-layer');
+        dl.innerHTML = '';
+        for (let c = 0; c < COLS; c++) {
+            const t = document.createElement('div'); t.className = 'drop-target';
+            t.onclick = () => { if (active && !locked && (currentPlayer === 1 || document.getElementById('game-mode').value === 'pvp')) dropPiece(c); };
+            dl.appendChild(t);
+        }
+
+        currentPlayer = Math.random() > 0.5 ? 1 : 2;
+        active = true; locked = false;
+        document.getElementById('win-overlay').style.display = 'none';
+        document.getElementById('replay-banner').style.display = 'none';
+        renderAll(); startTurn();
+        adjustScale();
+    }
+
+    function adjustScale() {
+        const scaler = document.getElementById('board-scaler');
+        const winW = window.innerWidth, winH = window.innerHeight - 120;
+        const finalScale = Math.min(winW / 600, winH / 500, 1.1);
+        scaler.style.transform = `scale(${finalScale})`;
+    }
+
+    function startTurn() {
+        if (!active) return;
+        const limit = parseInt(document.getElementById('time-limit').value);
+        if (limit > 0) {
+            timeLeft = limit; updateTimerUI(); clearInterval(timerInterval);
+            timerInterval = setInterval(() => {
+                timeLeft -= 0.1; updateTimerUI();
+                if (timeLeft <= 0) { clearInterval(timerInterval); autoMove(); }
+            }, 100);
+        }
+        if (currentPlayer === 2 && document.getElementById('game-mode').value === 'pvc') aiMove();
+    }
+
+    function autoMove() {
+        const legal = getLegalActions({ board, offsets, shiftLimits, currentPlayer });
+        const m = legal[Math.floor(Math.random() * legal.length)];
+        if (m.type === 'drop') dropPiece(m.col); else slideRow(m.row, m.dir);
+    }
+
+    function updateTimerUI() {
+        const limit = parseInt(document.getElementById('time-limit').value);
+        const pb = document.getElementById('timer-progress');
+        pb.style.width = limit > 0 ? `${(timeLeft / limit) * 100}%` : "100%";
+    }
+
+    function dropPiece(c) {
+        if (!active || locked || board[0][c] !== 0) return;
+        clearInterval(timerInterval);
+        const prevState = { board: board.map(r => [...r]), offsets: {...offsets} };
+        locked = true;
+        let r = -1;
+        for (let i = ROWS - 1; i >= 0; i--) { if (board[i][c] === 0) { r = i; break; } }
+        board[r][c] = currentPlayer;
+        moveHistory.push({ type: 'drop', col: c, player: currentPlayer, state: prevState });
+        renderPiece(r, c, currentPlayer, 'anim-fall');
+        setTimeout(() => checkState(), 450);
+    }
+
+    function slideRow(rIdx, dir) {
+        if (!active || locked || shiftLimits[currentPlayer] <= 0) return;
+        clearInterval(timerInterval);
+        const prevState = { board: board.map(r => [...r]), offsets: {...offsets} };
+        locked = true;
+        offsets[rIdx] += dir; shiftLimits[currentPlayer]--;
+        moveHistory.push({ type: 'shift', row: rIdx, dir, player: currentPlayer, state: prevState });
+        applyShiftBoard(board, rIdx, dir);
+        renderAll();
+        setTimeout(() => checkState(), 500);
+    }
+
+    function applyShiftBoard(b, rIdx, dir) {
+        const row = b[rIdx];
+        if (dir === 1) { row.unshift(0); row.pop(); } else { row.push(0); row.shift(); }
+        for (let c = 0; c < COLS; c++) {
+            let wp = ROWS - 1;
+            for (let r = ROWS - 1; r >= 0; r--) if (b[r][c] !== 0) { const v = b[r][c]; b[r][c] = 0; b[wp][c] = v; wp--; }
+        }
+    }
+
+    async function checkState() {
+        const p1W = scan(1, board), p2W = scan(2, board);
+        if (p1W || p2W) {
+            active = false;
+            const res = (p1W && p2W) ? 0 : (p1W ? 1 : 2);
+            const winners = (p1W && p2W) ? [...p1W, ...p2W] : (p1W || p2W);
+            
+            // Mesmerize game results into Neural Core
+            learnGame(res);
+            
+            winners.forEach(p => document.getElementById(`row-${p.r}`).querySelectorAll('.hole')[p.c].querySelector('.piece')?.classList.add('win-blink'));
+            await new Promise(r => setTimeout(r, 1000));
+            startReplay(res, winners);
+        } else if (board[0].every(v => v !== 0)) {
+            active = false; end("DRAW");
+        } else {
+            currentPlayer = currentPlayer === 1 ? 2 : 1; locked = false; updateUI(); startTurn();
+        }
+    }
+
+    function learnGame(winner) {
+        const outcome = (winner === 2) ? 1 : (winner === 1 ? -1 : 0);
+        moveHistory.forEach(m => {
+            const stateKey = m.state.board.flat().join('');
+            const actionKey = m.type === 'drop' ? `d${m.col}` : `s${m.row}${m.dir}`;
+            
+            if (!aiKnowledge.paths[stateKey]) aiKnowledge.paths[stateKey] = {};
+            if (!aiKnowledge.paths[stateKey][actionKey]) aiKnowledge.paths[stateKey][actionKey] = { s: 0, c: 0 };
+            
+            aiKnowledge.paths[stateKey][actionKey].s += outcome;
+            aiKnowledge.paths[stateKey][actionKey].c += 1;
+        });
+        saveKnowledge();
+    }
+
+    async function startReplay(winner, cells) {
+        isReplaying = true; 
+        document.getElementById('replay-banner').style.display = 'block';
+        const steps = moveHistory.slice(-3);
+        const finalBoard = board.map(r => [...r]), finalOff = {...offsets};
+        
+        for (let s of steps) {
+            board = s.state.board.map(r => [...r]); offsets = {...s.state.offsets}; renderAll();
+            await new Promise(r => setTimeout(r, 600));
+            if (s.type === 'drop') {
+                let rr = -1; for (let j = ROWS - 1; j >= 0; j--) if (board[j][s.col] === 0) { rr = j; break; }
+                board[rr][s.col] = s.player; renderPiece(rr, s.col, s.player, 'anim-fall');
+            } else {
+                offsets[s.row] += s.dir; applyShiftBoard(board, s.row, s.dir); renderAll();
+            }
+            await new Promise(r => setTimeout(r, 800));
+        }
+        
+        board = finalBoard; offsets = finalOff; renderAll();
+        cells.forEach(p => document.getElementById(`row-${p.r}`).querySelectorAll('.hole')[p.c].querySelector('.piece')?.classList.add('win-blink'));
+        
+        setTimeout(() => {
+            document.getElementById('replay-banner').style.display = 'none'; isReplaying = false;
+            if (winner === 1) scores.p1++; else if (winner === 2) scores.p2++;
+            end(winner === 0 ? "DRAW" : (winner === 1 ? "P1 WINS" : "AI WINS"));
+        }, 1200);
+    }
+
+    function aiMove() {
+        if (!active || locked) return;
+        setTimeout(() => {
+            const st = { board: board.map(r => [...r]), offsets: {...offsets}, shiftLimits: {...shiftLimits}, currentPlayer: 2 };
+            const legal = getLegalActions(st);
+            let bestS = -Infinity, bestM = legal[0];
+            
+            legal.forEach(m => {
+                let sc = minimax(simulate(st, m), parseInt(document.getElementById('ai-diff').value), -Infinity, Infinity);
+                
+                // Neural Core Lookup
+                const stateKey = st.board.flat().join('');
+                const actionKey = m.type === 'drop' ? `d${m.col}` : `s${m.row}${m.dir}`;
+                if (aiKnowledge.paths[stateKey]?.[actionKey]) {
+                    const stats = aiKnowledge.paths[stateKey][actionKey];
+                    sc += (stats.s / stats.c) * 40; // Bias towards high-success historical moves
+                }
+                
+                if (sc > bestS) { bestS = sc; bestM = m; }
+            });
+
+            if (bestM.type === 'drop') dropPiece(bestM.col); else slideRow(bestM.row, bestM.dir);
+        }, 500);
+    }
+
+    function getLegalActions(st) {
+        let m = []; 
+        for (let c = 0; c < COLS; c++) if (st.board[0][c] === 0) m.push({ type: 'drop', col: c });
+        if (st.shiftLimits[st.currentPlayer] > 0) {
+            [2,3].forEach(r => { 
+                if (st.offsets[r] > -1) m.push({ type: 'shift', row: r, dir: -1 }); 
+                if (st.offsets[r] < 1) m.push({ type: 'shift', row: r, dir: 1 }); 
+            });
+        }
+        return m;
+    }
+
+    function simulate(st, a) {
+        const n = { board: st.board.map(r => [...r]), offsets: {...st.offsets}, shiftLimits: {...st.shiftLimits}, currentPlayer: st.currentPlayer };
+        if (a.type === 'drop') { 
+            for (let i = ROWS - 1; i >= 0; i--) if (n.board[i][a.col] === 0) { n.board[i][a.col] = n.currentPlayer; break; } 
+        } else { 
+            n.offsets[a.row] += a.dir; n.shiftLimits[n.currentPlayer]--; applyShiftBoard(n.board, a.row, a.dir); 
+        }
+        n.currentPlayer = n.currentPlayer === 1 ? 2 : 1; return n;
+    }
+
+    function minimax(st, d, a, b) {
+        if (scan(2, st.board)) return 1000 + d; 
+        if (scan(1, st.board)) return -1000 - d; 
+        if (d === 0) return 0;
+        const moves = getLegalActions(st);
+        if (st.currentPlayer === 2) {
+            let v = -Infinity; for (let m of moves) { v = Math.max(v, minimax(simulate(st, m), d-1, a, b)); a = Math.max(a, v); if (b <= a) break; } return v;
+        } else {
+            let v = Infinity; for (let m of moves) { v = Math.min(v, minimax(simulate(st, m), d-1, a, b)); b = Math.min(b, v); if (b <= a) break; } return v;
+        }
+    }
+
+    function scan(p, b) {
+        for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+            if (b[r][c] !== p) continue;
+            for (let [dr, dc] of [[0,1],[1,0],[1,1],[1,-1]]) {
+                let cnt = 1, crd = [{r,c}];
+                for (let i = 1; i < 4; i++) if (b[r+dr*i]?.[c+dc*i] === p) { cnt++; crd.push({r:r+dr*i, c:c+dc*i}); } else break;
+                if (cnt >= 4) return crd;
+            }
+        }
+        return null;
+    }
+
+    function renderPiece(r, c, p, anim = '') { const h = document.getElementById(`row-${r}`).querySelectorAll('.hole')[c]; h.innerHTML = p ? `<div class="piece p${p} ${anim}"></div>` : ''; }
+    function renderAll() { for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) renderPiece(r, c, board[r][c]); updateUI(); }
+    
+    function updateUI() {
+        const isC = document.getElementById('game-mode').value === 'pvc';
+        document.getElementById('p2-label').innerText = isC ? "AI" : "P2";
+        document.getElementById('turn-display').innerHTML = currentPlayer === 1 ? `P1 <span class="mini-piece p1"></span>` : (isC ? `AI <span class="mini-piece p2"></span>` : `P2 <span class="mini-piece p2"></span>`);
+        document.getElementById('score1').innerText = scores.p1; document.getElementById('score2').innerText = scores.p2;
+        document.getElementById('limit-p1').innerText = shiftLimits[1]; document.getElementById('limit-p2').innerText = shiftLimits[2];
+        
+        // Count mesmerized knowledge
+        let totalRecords = 0;
+        for (let key in aiKnowledge.paths) { totalRecords += Object.keys(aiKnowledge.paths[key]).length; }
+        document.getElementById('mem-count').innerText = totalRecords;
+
+        [2,3].forEach(r => {
+            document.getElementById(`btn-${r}-L`).disabled = (offsets[r] <= -1 || shiftLimits[currentPlayer] <= 0 || !active || locked || isReplaying);
+            document.getElementById(`btn-${r}-R`).disabled = (offsets[r] >= 1 || shiftLimits[currentPlayer] <= 0 || !active || locked || isReplaying);
+            document.getElementById(`ext-l-${r}`).style.opacity = (offsets[r] === -1) ? "1" : "0";
+            document.getElementById(`ext-r-${r}`).style.opacity = (offsets[r] === 1) ? "1" : "0";
+        });
+    }
+
+    function end(m) { clearInterval(timerInterval); document.getElementById('win-overlay').style.display = 'flex'; document.getElementById('win-msg').innerText = m; }
+    function resetGame() { init(); }
+    
+    window.addEventListener('resize', adjustScale);
+    window.onload = () => { updateUI(); adjustScale(); };
+</script>
+</body>
+</html>
